@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bridge & Culvert Condition Survey (Mobile)</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <style>
+    :root {
+      --primary: #1a56db;
+      --primary-hover: #1e429f;
+      --bg-panel: #ffffff;
+      --border: #d1d5db;
+      --text: #111827;
+      --muted: #6b7280;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: var(--text);
+      height: 100dvh; /* Dynamic viewport height for mobile Chrome address bar */
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    /* Top Header */
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 1000;
+      flex-shrink: 0;
+    }
+    header h1 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .btn {
+      padding: 7px 11px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #334155;
+      color: #fff;
+      white-space: nowrap;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:hover { background: #475569; }
+    .btn-primary { background: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: #059669; }
+    .btn-success:hover { background: #047857; }
+    .btn-danger { background: #dc2626; }
+    .btn-danger:hover { background: #b91c1c; }
+
+    /* Main Layout */
+    .main-container {
+      flex: 1;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Side Panel (Desktop) / Slide-up Drawer (Mobile) */
+    #sidePanel {
+      width: 370px;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 950;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 12px;
+      gap: 12px;
+      transition: transform 0.25s ease;
+    }
+
+    .drawer-handle {
+      display: none;
+      width: 44px;
+      height: 5px;
+      background: #cbd5e1;
+      border-radius: 99px;
+      margin: 0 auto 8px auto;
+      flex-shrink: 0;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: #f9fafb;
+    }
+    .card h2 {
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+      color: #1e293b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .form-group.full {
+      grid-column: span 2;
+    }
+    label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #374151;
+    }
+    input, select {
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 16px; /* Prevents auto-zoom on Android/iOS */
+      background: #fff;
+      width: 100%;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(26,86,219,0.15);
+    }
+    input[readonly] {
+      background: #e5e7eb;
+      color: #374151;
+    }
+
+    .gps-info {
+      font-size: 0.78rem;
+      color: #1e3a8a;
+      background: #dbeafe;
+      padding: 8px 10px;
+      border-radius: 7px;
+      margin-top: 8px;
+      line-height: 1.45;
+    }
+
+    /* Map */
+    #map {
+      flex: 1;
+      height: 100%;
+      width: 100%;
+      z-index: 1;
+    }
+
+    /* Floating Action Buttons on Mobile/Map */
+    .map-fabs {
+      position: absolute;
+      right: 14px;
+      bottom: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 800;
+    }
+    .fab {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      border: none;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      color: #fff;
+      cursor: pointer;
+    }
+    .fab:active { transform: scale(0.94); }
+    .fab-gps { background: #1a56db; }
+    .fab-form { background: #0f172a; }
+
+    /* Custom Bridge Marker Icon */
+    .bridge-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      color: #ffffff;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+      font-size: 13px;
+    }
+
+    /* Records Table */
+    .table-wrap {
+      max-height: 220px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fff;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+    th, td {
+      padding: 8px 6px;
+      border-bottom: 1px solid #e5e7eb;
+      text-align: left;
+    }
+    th {
+      background: #f3f4f6;
+      position: sticky;
+      top: 0;
+      font-weight: 600;
+    }
+    tr:hover { background: #eff6ff; cursor: pointer; }
+    .badge {
+      padding: 3px 6px;
+      border-radius: 4px;
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.7rem;
+    }
+    .badge-good { background: #16a34a; }
+    .badge-moderate { background: #d97706; }
+    .badge-poor { background: #dc2626; }
+
+    /* Bottom Status Bar */
+    footer {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 0.74rem;
+      padding: 5px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: monospace;
+      z-index: 1000;
+      flex-shrink: 0;
+    }
+    @media (max-width: 600px) {
+      .footer-hint { display: none; }
+    }
+
+    /* Context Menu (Right-click or Long-press) */
+    #contextMenu {
+      display: none;
+      position: fixed;
+      z-index: 2000;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.25);
+      min-width: 240px;
+      padding: 10px;
+      font-size: 0.88rem;
+    }
+    #contextMenu .ctx-header {
+      font-weight: 600;
+      font-size: 0.78rem;
+      color: #475569;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #e2e8f0;
+      margin-bottom: 6px;
+    }
+    #contextMenu .ctx-item {
+      padding: 10px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #0f172a;
+      text-decoration: none;
+    }
+    #contextMenu .ctx-item:hover, #contextMenu .ctx-item:active {
+      background: #f1f5f9;
+      color: var(--primary);
+    }
+
+    /* Mobile Bottom Sheet Layout */
+    @media (max-width: 768px) {
+      .drawer-handle { display: block; }
+      #sidePanel {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        max-height: 78dvh;
+        border-right: none;
+        border-top: 1px solid var(--border);
+        border-radius: 16px 16px 0 0;
+        box-shadow: 0 -8px 25px rgba(0,0,0,0.22);
+      }
+      #sidePanel.collapsed {
+        transform: translateY(105%);
+      }
+      .hide-mobile { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>
+      <button class="btn" id="togglePanelBtn" title="Toggle Form"><i class="fa-solid fa-clipboard-list"></i></button>
+      <span><i class="fa-solid fa-bridge"></i> Bridge Survey</span>
+    </h1>
+    <div class="toolbar">
+      <label class="btn" for="importFile" style="margin:0;"><i class="fa-solid fa-file-import"></i> <span class="hide-mobile">Import</span></label>
+      <input type="file" id="importFile" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importExcel(event)" />
+      <button class="btn btn-success" onclick="exportExcel()"><i class="fa-solid fa-file-excel"></i> <span class="hide-mobile">Export</span></button>
+      <button class="btn btn-danger" onclick="clearAllRecords()" title="Clear all"><i class="fa-solid fa-trash"></i></button>
+    </div>
+  </header>
+
+  <div class="main-container">
+    <!-- Left Panel (Desktop) / Bottom Sheet (Android) -->
+    <aside id="sidePanel">
+      <div class="drawer-handle" onclick="togglePanel()"></div>
+      <div class="card">
+        <h2>
+          <span>Record Bridge / Culvert</span>
+          <button type="button" class="btn btn-primary" style="padding:5px 9px;font-size:0.75rem;" onclick="captureGPS()">
+            <i class="fa-solid fa-location-crosshairs"></i> Get GPS
+          </button>
+        </h2>
+        <form id="bridgeForm" onsubmit="saveRecord(event)">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="slNo">Sl No.</label>
+              <input type="number" id="slNo" readonly />
+            </div>
+            <div class="form-group">
+              <label for="structureType">Type</label>
+              <select id="structureType">
+                <option value="Bridge">Bridge</option>
+                <option value="Culvert">Culvert</option>
+                <option value="Box Culvert">Box Culvert</option>
+                <option value="Hume Pipe">Hume Pipe</option>
+                <option value="Causeway">Causeway</option>
+              </select>
+            </div>
+
+            <div class="form-group full">
+              <label for="bridgeName">Bridge / Culvert Name *</label>
+              <input type="text" id="bridgeName" placeholder="e.g., Bridge at 6th Km of ..." required />
+            </div>
+
+            <div class="form-group full">
+              <label for="roadName">Road Name</label>
+              <input type="text" id="roadName" placeholder="e.g., Guskara-Ausgram Road" />
+            </div>
+
+            <div class="form-group">
+              <label for="locationKm">Location (KM)</label>
+              <input type="text" inputmode="decimal" id="locationKm" placeholder="e.g., 6.0" />
+            </div>
+            <div class="form-group">
+              <label for="lengthM">Length (m)</label>
+              <input type="number" step="0.01" inputmode="decimal" id="lengthM" placeholder="e.g., 14.0" />
+            </div>
+
+            <div class="form-group">
+              <label for="latitude">Latitude *</label>
+              <input type="number" step="0.000001" id="latitude" required readonly placeholder="Auto" />
+            </div>
+            <div class="form-group">
+              <label for="longitude">Longitude *</label>
+              <input type="number" step="0.000001" id="longitude" required readonly placeholder="Auto" />
+            </div>
+
+            <div class="form-group">
+              <label for="altitude">Altitude (m)</label>
+              <input type="text" id="altitude" readonly placeholder="Auto" />
+            </div>
+            <div class="form-group">
+              <label for="accuracy">Accuracy (±m)</label>
+              <input type="text" id="accuracy" readonly placeholder="GPS" />
+            </div>
+
+            <div class="form-group full">
+              <label for="locationName">Detected Location Name</label>
+              <input type="text" id="locationName" placeholder="Auto-fetched from GPS/map" />
+            </div>
+
+            <div class="form-group full">
+              <label for="remarks">Condition / Remarks *</label>
+              <select id="remarksSelect" onchange="syncRemarks()" style="margin-bottom:6px;">
+                <option value="Good">Good</option>
+                <option value="Moderate">Moderate</option>
+                <option value="Poor">Poor</option>
+                <option value="Critical / Damaged">Critical / Damaged</option>
+                <option value="Custom">Other (specify below)</option>
+              </select>
+              <input type="text" id="remarks" value="Good" placeholder="Condition details / defects" required />
+            </div>
+
+            <div class="form-group full">
+              <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:12px;font-size:0.95rem;">
+                <i class="fa-solid fa-floppy-disk"></i> Save Record
+              </button>
+            </div>
+          </div>
+        </form>
+        <div id="gpsStatus" class="gps-info" style="display:none;"></div>
+      </div>
+
+      <div class="card">
+        <h2><span>Saved Records (<span id="recordCount">0</span>)</span></h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Sl</th>
+                <th>Name</th>
+                <th>Km</th>
+                <th>Cond.</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="recordsBody">
+              <tr><td colspan="5" style="text-align:center;color:#6b7280;">No records yet. Import Excel or capture one.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Map Container -->
+    <div id="map"></div>
+
+    <!-- Floating Action Buttons for Android Thumb Reach -->
+    <div class="map-fabs">
+      <button class="fab fab-gps" onclick="captureGPS()" title="Capture My GPS Location">
+        <i class="fa-solid fa-location-crosshairs"></i>
+      </button>
+      <button class="fab fab-form" onclick="togglePanel()" title="Open/Close Entry Form">
+        <i class="fa-solid fa-plus"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Right-Click / Long-Press Context Menu -->
+  <div id="contextMenu">
+    <div class="ctx-header" id="ctxCoords">Lat: -, Lon: -</div>
+    <div class="ctx-item" id="ctxAltitude"><i class="fa-solid fa-mountain"></i> <span>Altitude: Loading...</span></div>
+    <a class="ctx-item" id="ctxStreetView" href="#" target="_blank" rel="noopener">
+      <i class="fa-solid fa-street-view"></i> Open Google Street View
+    </a>
+    <div class="ctx-item" id="ctxUsePoint">
+      <i class="fa-solid fa-thumbtack"></i> Use this point in Form
+    </div>
+  </div>
+
+  <!-- Bottom Coordinate Bar -->
+  <footer>
+    <span id="hoverCoords">Lat: -- | Lon: --</span>
+    <span class="footer-hint">Right-click / Hold map for Altitude &amp; Street View</span>
+  </footer>
+
+  <!-- Leaflet JS & SheetJS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script>
+    // 1. Map & Google Hybrid Basemap
+    const googleHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+      maxZoom: 21,
+      attribution: '&copy; Google Maps'
+    });
+    const googleStreet = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+      maxZoom: 21,
+      attribution: '&copy; Google Maps'
+    });
+    const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    });
+
+    const map = L.map('map', {
+      center: [23.54, 87.64],
+      zoom: 12,
+      layers: [googleHybrid]
+    });
+
+    L.control.layers({
+      "Google Hybrid": googleHybrid,
+      "Google Street": googleStreet,
+      "OpenStreetMap": osm
+    }).addTo(map);
+
+    const recordsLayer = L.layerGroup().addTo(map);
+    let tempMarker = null;
+    let accuracyCircle = null;
+    let records = [];
+
+    const sidePanel = document.getElementById('sidePanel');
+    function togglePanel(forceOpen = null) {
+      if (forceOpen === true) sidePanel.classList.remove('collapsed');
+      else if (forceOpen === false) sidePanel.classList.add('collapsed');
+      else sidePanel.classList.toggle('collapsed');
+      setTimeout(() => map.invalidateSize(), 260);
+    }
+    document.getElementById('togglePanelBtn').addEventListener('click', () => togglePanel());
+
+    // Start collapsed on small screens so the map is immediately visible
+    if (window.innerWidth <= 768) {
+      sidePanel.classList.add('collapsed');
+    }
+
+    // 2. Live Hover Lat/Lon (also updates when panning center on mobile)
+    const hoverCoordsEl = document.getElementById('hoverCoords');
+    map.on('mousemove', (e) => {
+      hoverCoordsEl.textContent = `Lat: ${e.latlng.lat.toFixed(6)} | Lon: ${e.latlng.lng.toFixed(6)}`;
+    });
+
+    // Helper: Create Custom Bridge Icon
+    function createBridgeIcon(colorHex) {
+      return L.divIcon({
+        className: '',
+        html: `<div class="bridge-marker" style="background:${colorHex};"><i class="fa-solid fa-bridge"></i></div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15],
+        popupAnchor: [0, -16]
+      });
+    }
+
+    // Fetch Altitude (Open-Meteo Elevation API)
+    async function fetchAltitude(lat, lng) {
+      try {
+        const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lng}`);
+        const data = await res.json();
+        if (data && data.elevation && data.elevation.length > 0) {
+          return Number(data.elevation[0]).toFixed(1);
+        }
+      } catch (err) {
+        console.warn('Elevation fetch failed:', err);
+      }
+      return 'N/A';
+    }
+
+    // Reverse Geocode Location Name (Nominatim)
+    async function fetchLocationName(lat, lng) {
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`);
+        const data = await res.json();
+        return data.display_name || 'Unknown location';
+      } catch (err) {
+        console.warn('Reverse geocode failed:', err);
+        return 'Lookup unavailable';
+      }
+    }
+
+    // Select point & populate form
+    async function selectPoint(lat, lng, accuracyVal = null, zoomTo = false, openForm = true) {
+      const latFixed = Number(lat).toFixed(6);
+      const lngFixed = Number(lng).toFixed(6);
+
+      document.getElementById('latitude').value = latFixed;
+      document.getElementById('longitude').value = lngFixed;
+      document.getElementById('accuracy').value = accuracyVal !== null ? Number(accuracyVal).toFixed(1) : 'Manual click';
+      document.getElementById('altitude').value = 'Loading...';
+      document.getElementById('locationName').value = 'Fetching location...';
+
+      if (tempMarker) map.removeLayer(tempMarker);
+      if (accuracyCircle) map.removeLayer(accuracyCircle);
+
+      tempMarker = L.marker([lat, lng], { icon: createBridgeIcon('#2563eb') }).addTo(map)
+        .bindPopup(`<b>Selected Spot</b><br>Lat: ${latFixed}<br>Lon: ${lngFixed}`).openPopup();
+
+      if (accuracyVal !== null) {
+        accuracyCircle = L.circle([lat, lng], {
+          radius: accuracyVal,
+          color: '#2563eb',
+          fillColor: '#3b82f6',
+          fillOpacity: 0.16,
+          weight: 1.5
+        }).addTo(map);
+      }
+
+      if (zoomTo) map.setView([lat, lng], 18);
+      if (openForm && window.innerWidth <= 768) togglePanel(true);
+
+      const [alt, locName] = await Promise.all([
+        fetchAltitude(latFixed, lngFixed),
+        fetchLocationName(latFixed, lngFixed)
+      ]);
+
+      if (document.getElementById('altitude').value === 'Loading...') {
+        document.getElementById('altitude').value = alt;
+      }
+      document.getElementById('locationName').value = locName;
+
+      const statusEl = document.getElementById('gpsStatus');
+      statusEl.style.display = 'block';
+      statusEl.innerHTML = `<b>Location:</b> ${locName}<br><b>Altitude:</b> ${document.getElementById('altitude').value} m | <b>Accuracy:</b> ${accuracyVal !== null ? '±' + Number(accuracyVal).toFixed(1) + ' m' : 'Manual'}`;
+    }
+
+    // Tap/Click map to pick point
+    map.on('click', (e) => {
+      hideContextMenu();
+      hoverCoordsEl.textContent = `Lat: ${e.latlng.lat.toFixed(6)} | Lon: ${e.latlng.lng.toFixed(6)}`;
+      selectPoint(e.latlng.lat, e.latlng.lng, null, false, false);
+    });
+
+    // 3. Capture Device GPS
+    function captureGPS() {
+      const statusEl = document.getElementById('gpsStatus');
+      if (!navigator.geolocation) {
+        alert('Geolocation is not supported on this device/browser.');
+        return;
+      }
+      statusEl.style.display = 'block';
+      statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Acquiring high-accuracy GPS...';
+      if (window.innerWidth <= 768) togglePanel(true);
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          selectPoint(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, true, true);
+          if (pos.coords.altitude !== null && !isNaN(pos.coords.altitude)) {
+            document.getElementById('altitude').value = pos.coords.altitude.toFixed(1);
+          }
+        },
+        (err) => {
+          statusEl.innerHTML = `<span style="color:#dc2626;">GPS Error: ${err.message}. Ensure Location is ON and page uses HTTPS.</span>`;
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      );
+    }
+
+    // 5. Right-Click / Long-Press Context Menu (Altitude & Street View)
+    const contextMenu = document.getElementById('contextMenu');
+    let ctxLatLng = null;
+
+    async function showContextMenu(latlng, clientX, clientY) {
+      ctxLatLng = latlng;
+      const lat = latlng.lat.toFixed(6);
+      const lng = latlng.lng.toFixed(6);
+
+      const menuW = 240, menuH = 155;
+      const left = Math.max(8, Math.min(clientX, window.innerWidth - menuW - 10));
+      const top = Math.max(8, Math.min(clientY, window.innerHeight - menuH - 10));
+      contextMenu.style.left = left + 'px';
+      contextMenu.style.top = top + 'px';
+      contextMenu.style.display = 'block';
+
+      document.getElementById('ctxCoords').textContent = `Lat: ${lat}, Lon: ${lng}`;
+      document.getElementById('ctxAltitude').innerHTML = `<i class="fa-solid fa-mountain"></i> <span>Altitude: Loading...</span>`;
+      document.getElementById('ctxStreetView').href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
+
+      const alt = await fetchAltitude(lat, lng);
+      document.getElementById('ctxAltitude').innerHTML = `<i class="fa-solid fa-mountain"></i> <span>Altitude: <b>${alt} m</b></span>`;
+    }
+
+    map.on('contextmenu', (e) => {
+      showContextMenu(e.latlng, e.originalEvent.clientX, e.originalEvent.clientY);
+    });
+
+    document.getElementById('ctxUsePoint').addEventListener('click', () => {
+      if (ctxLatLng) selectPoint(ctxLatLng.lat, ctxLatLng.lng, null, false, true);
+      hideContextMenu();
+    });
+
+    function hideContextMenu() {
+      contextMenu.style.display = 'none';
+    }
+    map.on('movestart', hideContextMenu);
+    window.addEventListener('click', (e) => {
+      if (!contextMenu.contains(e.target)) hideContextMenu();
+    });
+
+    // Remarks dropdown sync
+    function syncRemarks() {
+      const sel = document.getElementById('remarksSelect').value;
+      const input = document.getElementById('remarks');
+      if (sel !== 'Custom') input.value = sel;
+      else { input.value = ''; input.focus(); }
+    }
+
+    // 4. Save Record
+    function updateNextSlNo() {
+      document.getElementById('slNo').value = records.length + 1;
+    }
+
+    function saveRecord(e) {
+      e.preventDefault();
+      const lat = parseFloat(document.getElementById('latitude').value);
+      const lng = parseFloat(document.getElementById('longitude').value);
+      if (isNaN(lat) || isNaN(lng)) {
+        alert('Please capture GPS or tap a point on the map first.');
+        return;
+      }
+
+      const rec = {
+        'Sl No.': records.length + 1,
+        'Bridge Name': document.getElementById('bridgeName').value.trim(),
+        'Location (KM)': document.getElementById('locationKm').value.trim(),
+        'Length (m)': document.getElementById('lengthM').value.trim(),
+        'Road Name': document.getElementById('roadName').value.trim(),
+        'Remarks': document.getElementById('remarks').value.trim(),
+        'Latitude': lat,
+        'Longitude': lng,
+        'Structure Type': document.getElementById('structureType').value,
+        'Altitude (m)': document.getElementById('altitude').value,
+        'Accuracy (m)': document.getElementById('accuracy').value,
+        'Location Name': document.getElementById('locationName').value,
+        'Survey Date': new Date().toLocaleString()
+      };
+
+      records.push(rec);
+      renderAll();
+
+      document.getElementById('bridgeName').value = '';
+      document.getElementById('locationKm').value = '';
+      document.getElementById('lengthM').value = '';
+      updateNextSlNo();
+
+      if (window.innerWidth <= 768) togglePanel(false);
+    }
+
+    function getConditionColor(remarks) {
+      const r = (remarks || '').toLowerCase();
+      if (r.includes('good')) return { hex: '#16a34a', cls: 'badge-good' };
+      if (r.includes('moderate') || r.includes('fair')) return { hex: '#d97706', cls: 'badge-moderate' };
+      return { hex: '#dc2626', cls: 'badge-poor' };
+    }
+
+    function renderAll() {
+      recordsLayer.clearLayers();
+      const tbody = document.getElementById('recordsBody');
+      tbody.innerHTML = '';
+      document.getElementById('recordCount').textContent = records.length;
+
+      if (records.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#6b7280;">No records yet. Import Excel or capture one.</td></tr>';
+        updateNextSlNo();
+        return;
+      }
+
+      records.forEach((r, idx) => {
+        const lat = Number(r['Latitude']);
+        const lng = Number(r['Longitude']);
+        const color = getConditionColor(r['Remarks']);
+
+        if (!isNaN(lat) && !isNaN(lng)) {
+          const marker = L.marker([lat, lng], {
+            icon: createBridgeIcon(color.hex)
+          }).addTo(recordsLayer);
+
+          const svUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
+          marker.bindPopup(`
+            <div style="font-size:0.84rem;line-height:1.45;">
+              <b>${r['Sl No.']}. ${r['Bridge Name'] || 'Unnamed'}</b><br>
+              <b>Type:</b> ${r['Structure Type'] || 'Bridge'}<br>
+              <b>Road:</b> ${r['Road Name'] || '-'}<br>
+              <b>Km:</b> ${r['Location (KM)'] || '-'} | <b>Length:</b> ${r['Length (m)'] || '-'} m<br>
+              <b>Condition:</b> <span style="color:${color.hex};font-weight:bold;">${r['Remarks'] || '-'}</span><br>
+              <b>Coords:</b> ${lat.toFixed(6)}, ${lng.toFixed(6)}<br>
+              <a href="${svUrl}" target="_blank" rel="noopener">Open Street View &rarr;</a>
+            </div>
+          `);
+        }
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${r['Sl No.']}</td>
+          <td title="${r['Bridge Name'] || ''}">${(r['Bridge Name'] || '').slice(0, 16)}${(r['Bridge Name'] || '').length > 16 ? '…' : ''}</td>
+          <td>${r['Location (KM)'] || '-'}</td>
+          <td><span class="badge ${color.cls}">${(r['Remarks'] || '-').slice(0, 7)}</span></td>
+          <td><button class="btn btn-danger" style="padding:4px 7px;font-size:0.7rem;" onclick="deleteRecord(event, ${idx})"><i class="fa-solid fa-xmark"></i></button></td>
+        `;
+        tr.addEventListener('click', () => {
+          if (!isNaN(lat) && !isNaN(lng)) {
+            map.setView([lat, lng], 17);
+            if (window.innerWidth <= 768) togglePanel(false);
+          }
+        });
+        tbody.appendChild(tr);
+      });
+
+      updateNextSlNo();
+    }
+
+    function deleteRecord(e, index) {
+      e.stopPropagation();
+      records.splice(index, 1);
+      records.forEach((r, i) => r['Sl No.'] = i + 1);
+      renderAll();
+    }
+
+    function clearAllRecords() {
+      if (records.length === 0) return;
+      if (confirm('Delete all loaded records from the map?')) {
+        records = [];
+        renderAll();
+      }
+    }
+
+    // 6. Import / Export Excel
+    function importExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const sheetName = workbook.SheetNames[0];
+          const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
+
+          const imported = rows
+            .filter(r => r['Latitude'] !== '' && r['Longitude'] !== '')
+            .map((r, i) => ({
+              'Sl No.': r['Sl No.'] || i + 1,
+              'Bridge Name': r['Bridge Name'] || '',
+              'Location (KM)': r['Location (KM)'] || '',
+              'Length (m)': r['Length (m)'] || '',
+              'Road Name': r['Road Name'] || '',
+              'Remarks': r['Remarks'] || 'Good',
+              'Latitude': parseFloat(r['Latitude']),
+              'Longitude': parseFloat(r['Longitude']),
+              'Structure Type': r['Structure Type'] || 'Bridge',
+              'Altitude (m)': r['Altitude (m)'] || '',
+              'Accuracy (m)': r['Accuracy (m)'] || '',
+              'Location Name': r['Location Name'] || '',
+              'Survey Date': r['Survey Date'] || ''
+            }));
+
+          if (imported.length === 0) {
+            alert('No valid rows with Latitude/Longitude found.');
+            return;
+          }
+
+          records = imported;
+          renderAll();
+
+          const bounds = L.latLngBounds(records.map(r => [r['Latitude'], r['Longitude']]));
+          if (bounds.isValid()) map.fitBounds(bounds, { padding: [40, 40] });
+
+          alert(`Imported ${imported.length} records from ${file.name}`);
+        } catch (err) {
+          alert('Failed to read Excel file: ' + err.message);
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportExcel() {
+      if (records.length === 0) {
+        alert('No records to export.');
+        return;
+      }
+      const ws = XLSX.utils.json_to_sheet(records);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'bridge');
+      XLSX.writeFile(wb, 'bridge_survey_updated.xlsx');
+    }
+
+    updateNextSlNo();
+  </script>
+</body>
+</html>
