@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bridge & Culvert Condition Survey (Field Pro)</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <style>
+    :root {
+      --primary: #1a56db;
+      --primary-hover: #1e429f;
+      --bg-panel: #ffffff;
+      --border: #d1d5db;
+      --text: #111827;
+      --muted: #6b7280;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    /* Header */
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      z-index: 1000;
+      flex-shrink: 0;
+    }
+    header h1 {
+      font-size: 0.92rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .btn {
+      padding: 7px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #334155;
+      color: #fff;
+      white-space: nowrap;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn:hover { background: #475569; }
+    .btn-primary { background: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: #059669; }
+    .btn-success:hover { background: #047857; }
+    .btn-warning { background: #d97706; }
+    .btn-warning:hover { background: #b45309; }
+    .btn-danger { background: #dc2626; }
+    .btn-danger:hover { background: #b91c1c; }
+
+    /* Layout */
+    .main-container {
+      flex: 1;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #sidePanel {
+      width: 390px;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 950;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 12px;
+      gap: 12px;
+      transition: transform 0.25s ease;
+    }
+
+    .drawer-handle {
+      display: none;
+      width: 44px;
+      height: 5px;
+      background: #cbd5e1;
+      border-radius: 99px;
+      margin: 0 auto 6px auto;
+      flex-shrink: 0;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px;
+      background: #f9fafb;
+    }
+    .card h2 {
+      font-size: 0.88rem;
+      margin-bottom: 9px;
+      color: #1e293b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .form-group.full {
+      grid-column: span 2;
+    }
+    label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: #374151;
+    }
+    input, select {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 16px;
+      background: #fff;
+      width: 100%;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(26,86,219,0.15);
+    }
+    input[readonly] {
+      background: #e5e7eb;
+      color: #374151;
+    }
+
+    /* Status & Alert Boxes */
+    .info-box {
+      font-size: 0.77rem;
+      color: #1e3a8a;
+      background: #dbeafe;
+      padding: 8px 10px;
+      border-radius: 7px;
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+    .warn-box {
+      font-size: 0.78rem;
+      color: #991b1b;
+      background: #fee2e2;
+      border: 1px solid #f87171;
+      padding: 8px 10px;
+      border-radius: 7px;
+      margin-top: 6px;
+      line-height: 1.4;
+      font-weight: 500;
+    }
+
+    /* Walk Measurement Bar */
+    .walk-controls {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .walk-banner {
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      margin-top: 6px;
+      display: none;
+    }
+    .walk-banner strong { color: #1d4ed8; }
+
+    /* Photo Gallery */
+    .photo-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .photo-thumb {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      border-radius: 7px;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+      background: #000;
+    }
+    .photo-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .photo-thumb button {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      background: rgba(220,38,38,0.9);
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      width: 20px;
+      height: 20px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    /* Map */
+    #map {
+      flex: 1;
+      height: 100%;
+      width: 100%;
+      z-index: 1;
+    }
+
+    /* Floating Action Buttons */
+    .map-fabs {
+      position: absolute;
+      right: 14px;
+      bottom: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 800;
+    }
+    .fab {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      border: none;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      color: #fff;
+      cursor: pointer;
+    }
+    .fab:active { transform: scale(0.94); }
+    .fab-gps { background: #1a56db; }
+    .fab-walk { background: #d97706; }
+    .fab-walk.active { background: #dc2626; animation: pulse 1.2s infinite; }
+    .fab-form { background: #0f172a; }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220,38,38,0.6); }
+      50% { box-shadow: 0 0 0 10px rgba(220,38,38,0); }
+    }
+
+    /* Custom Bridge Marker */
+    .bridge-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      color: #ffffff;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+      font-size: 13px;
+    }
+
+    /* Records Table */
+    .table-wrap {
+      max-height: 220px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fff;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.76rem;
+    }
+    th, td {
+      padding: 7px 6px;
+      border-bottom: 1px solid #e5e7eb;
+      text-align: left;
+    }
+    th {
+      background: #f3f4f6;
+      position: sticky;
+      top: 0;
+      font-weight: 600;
+    }
+    tr:hover { background: #eff6ff; cursor: pointer; }
+    .badge {
+      padding: 2px 5px;
+      border-radius: 4px;
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.68rem;
+    }
+    .badge-good { background: #16a34a; }
+    .badge-moderate { background: #d97706; }
+    .badge-poor { background: #dc2626; }
+
+    /* Bottom Status Bar */
+    footer {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 0.73rem;
+      padding: 5px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: monospace;
+      z-index: 1000;
+      flex-shrink: 0;
+    }
+    @media (max-width: 600px) { .footer-hint { display: none; } }
+
+    /* Context Menu */
+    #contextMenu {
+      display: none;
+      position: fixed;
+      z-index: 2000;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.25);
+      min-width: 235px;
+      padding: 10px;
+      font-size: 0.86rem;
+    }
+    #contextMenu .ctx-header {
+      font-weight: 600;
+      font-size: 0.76rem;
+      color: #475569;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #e2e8f0;
+      margin-bottom: 6px;
+    }
+    #contextMenu .ctx-item {
+      padding: 9px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: #0f172a;
+      text-decoration: none;
+    }
+    #contextMenu .ctx-item:hover { background: #f1f5f9; color: var(--primary); }
+
+    /* Mobile Bottom Sheet */
+    @media (max-width: 768px) {
+      .drawer-handle { display: block; }
+      #sidePanel {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        max-height: 82dvh;
+        border-right: none;
+        border-top: 1px solid var(--border);
+        border-radius: 16px 16px 0 0;
+        box-shadow: 0 -8px 25px rgba(0,0,0,0.22);
+      }
+      #sidePanel.collapsed { transform: translateY(105%); }
+      .hide-mobile { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>
+      <button class="btn" id="togglePanelBtn" title="Toggle Form"><i class="fa-solid fa-clipboard-list"></i></button>
+      <span><i class="fa-solid fa-bridge"></i> Bridge Survey</span>
+    </h1>
+    <div class="toolbar">
+      <label class="btn" for="importFile" style="margin:0;" title="Import Excel or JSON backup">
+        <i class="fa-solid fa-file-import"></i> <span class="hide-mobile">Import</span>
+      </label>
+      <input type="file" id="importFile" accept=".xlsx,.xls,.csv,.json" style="display:none;" onchange="handleFileImport(event)" />
+      <button class="btn btn-success" onclick="exportExcel()" title="Export Excel">
+        <i class="fa-solid fa-file-excel"></i> <span class="hide-mobile">Excel</span>
+      </button>
+      <button class="btn btn-warning" onclick="exportBackupJSON()" title="Backup all records + photos locally">
+        <i class="fa-solid fa-download"></i> <span class="hide-mobile">Backup</span>
+      </button>
+      <button class="btn btn-danger" onclick="clearAllRecords()" title="Clear all records">
+        <i class="fa-solid fa-trash"></i>
+      </button>
+    </div>
+  </header>
+
+  <div class="main-container">
+    <aside id="sidePanel">
+      <div class="drawer-handle" onclick="togglePanel()"></div>
+
+      <div class="card">
+        <h2>
+          <span>Record Bridge / Culvert</span>
+          <button type="button" class="btn btn-primary" style="padding:5px 9px;font-size:0.74rem;" onclick="captureGPS()">
+            <i class="fa-solid fa-location-crosshairs"></i> Get GPS
+          </button>
+        </h2>
+
+        <form id="bridgeForm" onsubmit="saveRecord(event)">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="slNo">Sl No.</label>
+              <input type="number" id="slNo" readonly />
+            </div>
+            <div class="form-group">
+              <label for="structureType">Type</label>
+              <select id="structureType">
+                <option value="Bridge">Bridge</option>
+                <option value="Culvert">Culvert</option>
+                <option value="Box Culvert">Box Culvert</option>
+                <option value="Hume Pipe">Hume Pipe</option>
+                <option value="Causeway">Causeway</option>
+              </select>
+            </div>
+
+            <div class="form-group full">
+              <label for="bridgeName">Bridge / Culvert Name *</label>
+              <input type="text" id="bridgeName" placeholder="e.g., Bridge at 6th Km of ..." required />
+            </div>
+
+            <div class="form-group full">
+              <label for="roadName">Road Name</label>
+              <input type="text" id="roadName" placeholder="e.g., Guskara-Ausgram Road" />
+            </div>
+
+            <div class="form-group">
+              <label for="locationKm">Location (KM)</label>
+              <input type="text" inputmode="decimal" id="locationKm" placeholder="e.g., 6.0" />
+            </div>
+            <div class="form-group">
+              <label for="lengthM">Length (m)</label>
+              <input type="number" step="0.01" inputmode="decimal" id="lengthM" placeholder="Walk or type" />
+            </div>
+
+            <!-- Walk-to-Measure Bridge Length -->
+            <div class="form-group full">
+              <label>Auto-Measure Length (Walk Start → End)</label>
+              <div class="walk-controls">
+                <button type="button" class="btn btn-warning" id="startWalkBtn" style="flex:1;justify-content:center;" onclick="startWalkMeasure()">
+                  <i class="fa-solid fa-person-walking"></i> Start Walk
+                </button>
+                <button type="button" class="btn btn-danger" id="stopWalkBtn" style="flex:1;justify-content:center;display:none;" onclick="stopWalkMeasure()">
+                  <i class="fa-solid fa-stop"></i> Stop &amp; Use Length
+                </button>
+              </div>
+              <div id="walkBanner" class="walk-banner"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="latitude">Latitude *</label>
+              <input type="number" step="0.000001" id="latitude" required readonly placeholder="Auto" />
+            </div>
+            <div class="form-group">
+              <label for="longitude">Longitude *</label>
+              <input type="number" step="0.000001" id="longitude" required readonly placeholder="Auto" />
+            </div>
+
+            <div class="form-group">
+              <label for="altitude">Altitude (m)</label>
+              <input type="text" id="altitude" readonly placeholder="Auto" />
+            </div>
+            <div class="form-group">
+              <label for="accuracy">Accuracy (±m)</label>
+              <input type="text" id="accuracy" readonly placeholder="GPS" />
+            </div>
+
+            <div class="form-group full">
+              <label for="locationName">Detected Location Name</label>
+              <input type="text" id="locationName" placeholder="Auto-fetched from GPS/map" />
+            </div>
+
+            <div class="form-group full">
+              <label for="remarks">Condition / Remarks *</label>
+              <select id="remarksSelect" onchange="syncRemarks()" style="margin-bottom:5px;">
+                <option value="Good">Good</option>
+                <option value="Moderate">Moderate</option>
+                <option value="Poor">Poor</option>
+                <option value="Critical / Damaged">Critical / Damaged</option>
+                <option value="Custom">Other (specify below)</option>
+              </select>
+              <input type="text" id="remarks" value="Good" placeholder="Condition details / defects" required />
+            </div>
+
+            <!-- Photos Capture Section -->
+            <div class="form-group full">
+              <label>Photographs (Stored Locally)</label>
+              <div style="display:flex;gap:6px;">
+                <label class="btn btn-primary" for="cameraInput" style="flex:1;justify-content:center;margin:0;cursor:pointer;">
+                  <i class="fa-solid fa-camera"></i> Take Photo
+                </label>
+                <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoCapture(event)" />
+
+                <label class="btn" for="galleryInput" style="flex:1;justify-content:center;margin:0;cursor:pointer;">
+                  <i class="fa-solid fa-images"></i> Add Gallery
+                </label>
+                <input type="file" id="galleryInput" accept="image/*" multiple style="display:none;" onchange="handlePhotoCapture(event)" />
+              </div>
+              <div id="photoPreview" class="photo-grid"></div>
+            </div>
+
+            <div class="form-group full">
+              <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:12px;font-size:0.95rem;">
+                <i class="fa-solid fa-floppy-disk"></i> Save Record Locally
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div id="gpsStatus" class="info-box" style="display:none;"></div>
+        <div id="gpsError" class="warn-box" style="display:none;"></div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>Saved Locally (<span id="recordCount">0</span>)</span>
+          <span style="font-size:0.7rem;color:#059669;"><i class="fa-solid fa-database"></i> Auto-saved</span>
+        </h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Sl</th>
+                <th>Name</th>
+                <th>Len(m)</th>
+                <th>Pic</th>
+                <th>Cond.</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="recordsBody">
+              <tr><td colspan="6" style="text-align:center;color:#6b7280;">No records yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Map -->
+    <div id="map"></div>
+
+    <!-- Floating Action Buttons -->
+    <div class="map-fabs">
+      <button class="fab fab-gps" onclick="captureGPS()" title="Capture My GPS Location">
+        <i class="fa-solid fa-location-crosshairs"></i>
+      </button>
+      <button class="fab fab-walk" id="fabWalkBtn" onclick="toggleWalkFromFab()" title="Start/Stop Walk Measurement">
+        <i class="fa-solid fa-person-walking"></i>
+      </button>
+      <button class="fab fab-form" onclick="togglePanel()" title="Open/Close Entry Form">
+        <i class="fa-solid fa-plus"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Right-Click Context Menu -->
+  <div id="contextMenu">
+    <div class="ctx-header" id="ctxCoords">Lat: -, Lon: -</div>
+    <div class="ctx-item" id="ctxAltitude"><i class="fa-solid fa-mountain"></i> <span>Altitude: Loading...</span></div>
+    <a class="ctx-item" id="ctxStreetView" href="#" target="_blank" rel="noopener">
+      <i class="fa-solid fa-street-view"></i> Open Google Street View
+    </a>
+    <div class="ctx-item" id="ctxUsePoint">
+      <i class="fa-solid fa-thumbtack"></i> Use this point in Form
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    <span id="hoverCoords">Lat: -- | Lon: --</span>
+    <span class="footer-hint">Right-click map for Altitude &amp; Street View</span>
+  </footer>
+
+  <!-- Libraries -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script>
+    // =========================================================================
+    // CONFIGURATION
+    // =========================================================================
+    const ACCURACY_THRESHOLD_M = 10; // Alert user if GPS accuracy is worse than ±10m
+    const DB_NAME = 'BridgeSurveyDB';
+    const STORE_NAME = 'records';
+
+    // =========================================================================
+    // 1. INDEXEDDB LOCAL STORAGE (Stores records + compressed photos offline)
+    // =========================================================================
+    let db = null;
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function saveAllToDB() {
+      if (!db) return;
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      store.clear();
+      records.forEach(r => store.put(r));
+    }
+
+    function loadAllFromDB() {
+      return new Promise((resolve) => {
+        if (!db) { resolve([]); return; }
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      });
+    }
+
+    // =========================================================================
+    // 2. MAP SETUP (Google Hybrid Basemap)
+    // =========================================================================
+    const googleHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+      maxZoom: 21, attribution: '&copy; Google Maps'
+    });
+    const googleStreet = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+      maxZoom: 21, attribution: '&copy; Google Maps'
+    });
+    const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, attribution: '&copy; OpenStreetMap'
+    });
+
+    const map = L.map('map', {
+      center: [23.54, 87.64],
+      zoom: 12,
+      layers: [googleHybrid]
+    });
+
+    L.control.layers({
+      "Google Hybrid": googleHybrid,
+      "Google Street": googleStreet,
+      "OpenStreetMap": osm
+    }).addTo(map);
+
+    const recordsLayer = L.layerGroup().addTo(map);
+    let tempMarker = null;
+    let accuracyCircle = null;
+    let records = [];
+    let currentPhotos = [];
+
+    const sidePanel = document.getElementById('sidePanel');
+    function togglePanel(forceOpen = null) {
+      if (forceOpen === true) sidePanel.classList.remove('collapsed');
+      else if (forceOpen === false) sidePanel.classList.add('collapsed');
+      else sidePanel.classList.toggle('collapsed');
+      setTimeout(() => map.invalidateSize(), 260);
+    }
+    document.getElementById('togglePanelBtn').addEventListener('click', () => togglePanel());
+    if (window.innerWidth <= 768) sidePanel.classList.add('collapsed');
+
+    // Hover Coordinates
+    const hoverCoordsEl = document.getElementById('hoverCoords');
+    map.on('mousemove', (e) => {
+      hoverCoordsEl.textContent = `Lat: ${e.latlng.lat.toFixed(6)} | Lon: ${e.latlng.lng.toFixed(6)}`;
+    });
+
+    // Custom Bridge Icon
+    function createBridgeIcon(colorHex) {
+      return L.divIcon({
+        className: '',
+        html: `<div class="bridge-marker" style="background:${colorHex};"><i class="fa-solid fa-bridge"></i></div>`,
+        iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -16]
+      });
+    }
+
+    // Status Helpers
+    function showError(msg) {
+      const el = document.getElementById('gpsError');
+      el.style.display = 'block';
+      el.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> ${msg}`;
+    }
+    function hideError() {
+      document.getElementById('gpsError').style.display = 'none';
+    }
+
+    // API Helpers
+    async function fetchAltitude(lat, lng) {
+      try {
+        const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lng}`);
+        const data = await res.json();
+        if (data?.elevation?.length) return Number(data.elevation[0]).toFixed(1);
+      } catch (e) {}
+      return 'N/A';
+    }
+    async function fetchLocationName(lat, lng) {
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`);
+        const data = await res.json();
+        return data.display_name || 'Unknown location';
+      } catch (e) {}
+      return 'Offline / Unavailable';
+    }
+
+    // Haversine Distance (meters)
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = d => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    // =========================================================================
+    // 3. SINGLE POINT GPS CAPTURE & ACCURACY CHECK
+    // =========================================================================
+    async function selectPoint(lat, lng, accuracyVal = null, zoomTo = false, openForm = true) {
+      hideError();
+      const latFixed = Number(lat).toFixed(6);
+      const lngFixed = Number(lng).toFixed(6);
+
+      document.getElementById('latitude').value = latFixed;
+      document.getElementById('longitude').value = lngFixed;
+      document.getElementById('accuracy').value = accuracyVal !== null ? Number(accuracyVal).toFixed(1) : 'Manual';
+      document.getElementById('altitude').value = 'Loading...';
+      document.getElementById('locationName').value = 'Fetching location...';
+
+      if (accuracyVal !== null && accuracyVal > ACCURACY_THRESHOLD_M) {
+        showError(`Low GPS accuracy (±${accuracyVal.toFixed(1)} m). Move to open sky and retry for best precision (target ≤ ±${ACCURACY_THRESHOLD_M} m).`);
+      }
+
+      if (tempMarker) map.removeLayer(tempMarker);
+      if (accuracyCircle) map.removeLayer(accuracyCircle);
+
+      tempMarker = L.marker([lat, lng], { icon: createBridgeIcon('#2563eb') }).addTo(map)
+        .bindPopup(`<b>Selected Point</b><br>Lat: ${latFixed}<br>Lon: ${lngFixed}`).openPopup();
+
+      if (accuracyVal !== null) {
+        accuracyCircle = L.circle([lat, lng], {
+          radius: accuracyVal, color: accuracyVal <= ACCURACY_THRESHOLD_M ? '#16a34a' : '#dc2626',
+          fillOpacity: 0.15, weight: 1.5
+        }).addTo(map);
+      }
+
+      if (zoomTo) map.setView([lat, lng], 19);
+      if (openForm && window.innerWidth <= 768) togglePanel(true);
+
+      const [alt, locName] = await Promise.all([
+        fetchAltitude(latFixed, lngFixed),
+        fetchLocationName(latFixed, lngFixed)
+      ]);
+      if (document.getElementById('altitude').value === 'Loading...') {
+        document.getElementById('altitude').value = alt;
+      }
+      document.getElementById('locationName').value = locName;
+
+      const statusEl = document.getElementById('gpsStatus');
+      statusEl.style.display = 'block';
+      statusEl.innerHTML = `<b>Location:</b> ${locName}<br><b>Altitude:</b> ${document.getElementById('altitude').value} m | <b>Accuracy:</b> ${accuracyVal !== null ? '±' + Number(accuracyVal).toFixed(1) + ' m' : 'Manual'}`;
+    }
+
+    map.on('click', (e) => {
+      hideContextMenu();
+      hoverCoordsEl.textContent = `Lat: ${e.latlng.lat.toFixed(6)} | Lon: ${e.latlng.lng.toFixed(6)}`;
+      selectPoint(e.latlng.lat, e.latlng.lng, null, false, false);
+    });
+
+    function captureGPS() {
+      hideError();
+      const statusEl = document.getElementById('gpsStatus');
+      if (!navigator.geolocation) {
+        showError('Geolocation is not supported on this device/browser.');
+        return;
+      }
+      statusEl.style.display = 'block';
+      statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Acquiring high-accuracy GPS...';
+      if (window.innerWidth <= 768) togglePanel(true);
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          selectPoint(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, true, true);
+          if (pos.coords.altitude !== null && !isNaN(pos.coords.altitude)) {
+            document.getElementById('altitude').value = pos.coords.altitude.toFixed(1);
+          }
+        },
+        (err) => {
+          statusEl.style.display = 'none';
+          showError(`GPS Error: ${err.message}. Turn ON Location / High Accuracy mode and ensure HTTPS.`);
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      );
+    }
+
+    // =========================================================================
+    // 4. WALK-TO-MEASURE BRIDGE LENGTH (Start → End)
+    // =========================================================================
+    let walkWatchId = null;
+    let walkPoints = [];
+    let walkPolyline = null;
+    let walkDistanceM = 0;
+
+    function toggleWalkFromFab() {
+      if (walkWatchId !== null) stopWalkMeasure();
+      else startWalkMeasure();
+    }
+
+    function startWalkMeasure() {
+      hideError();
+      if (!navigator.geolocation) {
+        showError('Geolocation is not supported on this device.');
+        return;
+      }
+      if (walkWatchId !== null) return;
+
+      walkPoints = [];
+      walkDistanceM = 0;
+      if (walkPolyline) map.removeLayer(walkPolyline);
+      walkPolyline = L.polyline([], { color: '#2563eb', weight: 5, opacity: 0.85 }).addTo(map);
+
+      document.getElementById('startWalkBtn').style.display = 'none';
+      document.getElementById('stopWalkBtn').style.display = 'inline-flex';
+      document.getElementById('fabWalkBtn').classList.add('active');
+
+      const banner = document.getElementById('walkBanner');
+      banner.style.display = 'block';
+      banner.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Waiting for high-accuracy GPS fix (≤ ±${ACCURACY_THRESHOLD_M} m)...`;
+
+      walkWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+
+          if (accuracy > ACCURACY_THRESHOLD_M) {
+            banner.innerHTML = `<span style="color:#dc2626;font-weight:600;"><i class="fa-solid fa-triangle-exclamation"></i> Poor GPS (±${accuracy.toFixed(1)} m > ±${ACCURACY_THRESHOLD_M} m). Pause until signal improves!</span><br>Accepted length: <strong>${walkDistanceM.toFixed(2)} m</strong>`;
+            return;
+          }
+
+          const pt = [latitude, longitude];
+          if (walkPoints.length === 0) {
+            if (!document.getElementById('latitude').value) {
+              document.getElementById('latitude').value = latitude.toFixed(6);
+              document.getElementById('longitude').value = longitude.toFixed(6);
+              document.getElementById('accuracy').value = accuracy.toFixed(1);
+            }
+            walkPoints.push(pt);
+            walkPolyline.addLatLng(pt);
+            map.setView(pt, 20);
+          } else {
+            const prev = walkPoints[walkPoints.length - 1];
+            const segDist = haversineMeters(prev[0], prev[1], latitude, longitude);
+            if (segDist >= 0.8) {
+              walkDistanceM += segDist;
+              walkPoints.push(pt);
+              walkPolyline.addLatLng(pt);
+            }
+          }
+
+          banner.innerHTML = `Walking… <strong>${walkDistanceM.toFixed(2)} m</strong> | Points: ${walkPoints.length} | Accuracy: <span style="color:#16a34a;">±${accuracy.toFixed(1)} m</span>`;
+          document.getElementById('lengthM').value = walkDistanceM.toFixed(2);
+        },
+        (err) => {
+          showError(`Walk Tracking Error: ${err.message}`);
+          stopWalkMeasure();
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+      );
+    }
+
+    function stopWalkMeasure() {
+      if (walkWatchId !== null) {
+        navigator.geolocation.clearWatch(walkWatchId);
+        walkWatchId = null;
+      }
+      document.getElementById('startWalkBtn').style.display = 'inline-flex';
+      document.getElementById('stopWalkBtn').style.display = 'none';
+      document.getElementById('fabWalkBtn').classList.remove('active');
+
+      const banner = document.getElementById('walkBanner');
+      if (walkPoints.length >= 2) {
+        const directSpan = haversineMeters(
+          walkPoints[0][0], walkPoints[0][1],
+          walkPoints[walkPoints.length - 1][0], walkPoints[walkPoints.length - 1][1]
+        );
+        document.getElementById('lengthM').value = walkDistanceM.toFixed(2);
+        banner.innerHTML = `Done! Walked: <strong>${walkDistanceM.toFixed(2)} m</strong> (Straight-line: ${directSpan.toFixed(2)} m).`;
+      } else {
+        banner.innerHTML = `<span style="color:#dc2626;">Not enough accurate GPS points captured. Try again in open sky.</span>`;
+      }
+    }
+
+    // =========================================================================
+    // 5. PHOTO CAPTURE, COMPRESSION & DOWNLOAD
+    // =========================================================================
+    function compressImage(file, maxWidth = 1024, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxWidth / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handlePhotoCapture(event) {
+      const files = Array.from(event.target.files || []);
+      for (const file of files) {
+        try {
+          const dataUrl = await compressImage(file);
+          currentPhotos.push({
+            name: `bridge_${Date.now()}_${currentPhotos.length + 1}.jpg`,
+            dataUrl
+          });
+        } catch (err) {
+          showError('Could not process photo: ' + err.message);
+        }
+      }
+      renderPhotoPreviews();
+      event.target.value = '';
+    }
+
+    function renderPhotoPreviews() {
+      const container = document.getElementById('photoPreview');
+      container.innerHTML = '';
+      currentPhotos.forEach((p, idx) => {
+        const div = document.createElement('div');
+        div.className = 'photo-thumb';
+        div.innerHTML = `
+          <img src="${p.dataUrl}" alt="Bridge photo" />
+          <button type="button" onclick="removePhoto(${idx})" title="Remove">&times;</button>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function removePhoto(idx) {
+      currentPhotos.splice(idx, 1);
+      renderPhotoPreviews();
+    }
+
+    // Download all full-size compressed photos of a record as real .jpg files
+    function downloadRecordPhotos(idx) {
+      const r = records[idx];
+      const photoList = Array.isArray(r.photos) ? r.photos : [];
+      if (photoList.length === 0) {
+        alert('No photos attached to this record.');
+        return;
+      }
+      photoList.forEach((p, i) => {
+        const a = document.createElement('a');
+        a.href = p.dataUrl;
+        const safeName = (r['Bridge Name'] || 'bridge').replace(/[^a-z0-9_-]/gi, '_');
+        a.download = `${r['Sl No.']}_${safeName}_${i + 1}.jpg`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      });
+    }
+
+    // =========================================================================
+    // 6. CONTEXT MENU (Right-Click for Altitude & Street View)
+    // =========================================================================
+    const contextMenu = document.getElementById('contextMenu');
+    let ctxLatLng = null;
+
+    map.on('contextmenu', async (e) => {
+      ctxLatLng = e.latlng;
+      const lat = ctxLatLng.lat.toFixed(6);
+      const lng = ctxLatLng.lng.toFixed(6);
+      const left = Math.max(8, Math.min(e.originalEvent.clientX, window.innerWidth - 245));
+      const top = Math.max(8, Math.min(e.originalEvent.clientY, window.innerHeight - 160));
+      contextMenu.style.left = left + 'px';
+      contextMenu.style.top = top + 'px';
+      contextMenu.style.display = 'block';
+
+      document.getElementById('ctxCoords').textContent = `Lat: ${lat}, Lon: ${lng}`;
+      document.getElementById('ctxAltitude').innerHTML = `<i class="fa-solid fa-mountain"></i> <span>Altitude: Loading...</span>`;
+      document.getElementById('ctxStreetView').href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
+
+      const alt = await fetchAltitude(lat, lng);
+      document.getElementById('ctxAltitude').innerHTML = `<i class="fa-solid fa-mountain"></i> <span>Altitude: <b>${alt} m</b></span>`;
+    });
+
+    document.getElementById('ctxUsePoint').addEventListener('click', () => {
+      if (ctxLatLng) selectPoint(ctxLatLng.lat, ctxLatLng.lng, null, false, true);
+      hideContextMenu();
+    });
+
+    function hideContextMenu() { contextMenu.style.display = 'none'; }
+    map.on('movestart', hideContextMenu);
+    window.addEventListener('click', (e) => { if (!contextMenu.contains(e.target)) hideContextMenu(); });
+
+    // =========================================================================
+    // 7. SAVE, RENDER, EXPORT (Excel & Full JSON Backup)
+    // =========================================================================
+    function syncRemarks() {
+      const sel = document.getElementById('remarksSelect').value;
+      const input = document.getElementById('remarks');
+      if (sel !== 'Custom') input.value = sel;
+      else { input.value = ''; input.focus(); }
+    }
+
+    function updateNextSlNo() {
+      document.getElementById('slNo').value = records.length + 1;
+    }
+
+    function saveRecord(e) {
+      e.preventDefault();
+      const lat = parseFloat(document.getElementById('latitude').value);
+      const lng = parseFloat(document.getElementById('longitude').value);
+      if (isNaN(lat) || isNaN(lng)) {
+        showError('Please capture GPS or tap a point on the map first.');
+        return;
+      }
+
+      const rec = {
+        id: 'br_' + Date.now(),
+        'Sl No.': records.length + 1,
+        'Bridge Name': document.getElementById('bridgeName').value.trim(),
+        'Location (KM)': document.getElementById('locationKm').value.trim(),
+        'Length (m)': document.getElementById('lengthM').value.trim(),
+        'Road Name': document.getElementById('roadName').value.trim(),
+        'Remarks': document.getElementById('remarks').value.trim(),
+        'Latitude': lat,
+        'Longitude': lng,
+        'Structure Type': document.getElementById('structureType').value,
+        'Altitude (m)': document.getElementById('altitude').value,
+        'Accuracy (m)': document.getElementById('accuracy').value,
+        'Location Name': document.getElementById('locationName').value,
+        'Survey Date': new Date().toLocaleString(),
+        photos: [...currentPhotos],
+        walkPath: walkPoints.length >= 2 ? [...walkPoints] : []
+      };
+
+      records.push(rec);
+      saveAllToDB();
+      renderAll();
+
+      // Reset for next structure
+      document.getElementById('bridgeName').value = '';
+      document.getElementById('locationKm').value = '';
+      document.getElementById('lengthM').value = '';
+      currentPhotos = [];
+      walkPoints = [];
+      if (walkPolyline) { map.removeLayer(walkPolyline); walkPolyline = null; }
+      document.getElementById('walkBanner').style.display = 'none';
+      renderPhotoPreviews();
+      updateNextSlNo();
+
+      if (window.innerWidth <= 768) togglePanel(false);
+    }
+
+    function getConditionColor(remarks) {
+      const r = (remarks || '').toLowerCase();
+      if (r.includes('good')) return { hex: '#16a34a', cls: 'badge-good' };
+      if (r.includes('moderate') || r.includes('fair')) return { hex: '#d97706', cls: 'badge-moderate' };
+      return { hex: '#dc2626', cls: 'badge-poor' };
+    }
+
+    function renderAll() {
+      recordsLayer.clearLayers();
+      const tbody = document.getElementById('recordsBody');
+      tbody.innerHTML = '';
+      document.getElementById('recordCount').textContent = records.length;
+
+      if (records.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#6b7280;">No records yet.</td></tr>';
+        updateNextSlNo();
+        return;
+      }
+
+      records.forEach((r, idx) => {
+        const lat = Number(r['Latitude']);
+        const lng = Number(r['Longitude']);
+        const color = getConditionColor(r['Remarks']);
+        const photoList = Array.isArray(r.photos) ? r.photos : [];
+
+        if (!isNaN(lat) && !isNaN(lng)) {
+          const marker = L.marker([lat, lng], {
+            icon: createBridgeIcon(color.hex)
+          }).addTo(recordsLayer);
+
+          const svUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
+          const photoHtml = photoList.length > 0
+            ? `<div style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap;">${photoList.map(p => `<img src="${p.dataUrl}" style="width:60px;height:60px;object-fit:cover;border-radius:4px;border:1px solid #ccc;" />`).join('')}</div>`
+            : '';
+          const dlBtn = photoList.length > 0
+            ? `<div style="margin-top:6px;"><button type="button" class="btn btn-primary" style="padding:4px 8px;font-size:0.74rem;" onclick="downloadRecordPhotos(${idx})"><i class="fa-solid fa-download"></i> Download ${photoList.length} Photo(s)</button></div>`
+            : '';
+
+          marker.bindPopup(`
+            <div style="font-size:0.82rem;line-height:1.45;min-width:190px;">
+              <b>${r['Sl No.']}. ${r['Bridge Name'] || 'Unnamed'}</b><br>
+              <b>Type:</b> ${r['Structure Type'] || 'Bridge'}<br>
+              <b>Road:</b> ${r['Road Name'] || '-'}<br>
+              <b>Km:</b> ${r['Location (KM)'] || '-'} | <b>Len:</b> ${r['Length (m)'] || '-'} m<br>
+              <b>Condition:</b> <span style="color:${color.hex};font-weight:bold;">${r['Remarks'] || '-'}</span><br>
+              <b>Coords:</b> ${lat.toFixed(6)}, ${lng.toFixed(6)}<br>
+              <a href="${svUrl}" target="_blank" rel="noopener">Open Street View &rarr;</a>
+              ${photoHtml}
+              ${dlBtn}
+            </div>
+          `);
+
+          if (Array.isArray(r.walkPath) && r.walkPath.length >= 2) {
+            L.polyline(r.walkPath, { color: color.hex, weight: 4, opacity: 0.8 }).addTo(recordsLayer);
+          }
+        }
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${r['Sl No.']}</td>
+          <td title="${r['Bridge Name'] || ''}">${(r['Bridge Name'] || '').slice(0, 14)}${(r['Bridge Name'] || '').length > 14 ? '…' : ''}</td>
+          <td>${r['Length (m)'] || '-'}</td>
+          <td>${photoList.length}</td>
+          <td><span class="badge ${color.cls}">${(r['Remarks'] || '-').slice(0, 6)}</span></td>
+          <td><button class="btn btn-danger" style="padding:3px 6px;font-size:0.68rem;" onclick="deleteRecord(event, ${idx})"><i class="fa-solid fa-xmark"></i></button></td>
+        `;
+        tr.addEventListener('click', () => {
+          if (!isNaN(lat) && !isNaN(lng)) {
+            map.setView([lat, lng], 18);
+            if (window.innerWidth <= 768) togglePanel(false);
+          }
+        });
+        tbody.appendChild(tr);
+      });
+      updateNextSlNo();
+    }
+
+    function deleteRecord(e, index) {
+      e.stopPropagation();
+      records.splice(index, 1);
+      records.forEach((r, i) => r['Sl No.'] = i + 1);
+      saveAllToDB();
+      renderAll();
+    }
+
+    function clearAllRecords() {
+      if (records.length === 0) return;
+      if (confirm('Delete ALL locally saved records and photos? Make sure you exported a backup first.')) {
+        records = [];
+        saveAllToDB();
+        renderAll();
+      }
+    }
+
+    // Import Excel OR JSON Backup
+    function handleFileImport(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      if (file.name.toLowerCase().endsWith('.json')) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            if (!Array.isArray(parsed)) throw new Error('Invalid backup format.');
+            records = parsed.map((r, i) => ({ ...r, id: r.id || 'br_' + Date.now() + '_' + i, 'Sl No.': i + 1 }));
+            saveAllToDB();
+            renderAll();
+            fitMapToRecords();
+            alert(`Restored ${records.length} records (with photos) from ${file.name}`);
+          } catch (err) {
+            alert('Backup restore failed: ' + err.message);
+          } finally { event.target.value = ''; }
+        };
+        reader.readAsText(file);
+        return;
+      }
+
+      // Excel Import
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const sheetName = workbook.SheetNames[0];
+          const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
+
+          const imported = rows
+            .filter(r => r['Latitude'] !== '' && r['Longitude'] !== '')
+            .map((r, i) => ({
+              id: 'imp_' + Date.now() + '_' + i,
+              'Sl No.': r['Sl No.'] || i + 1,
+              'Bridge Name': r['Bridge Name'] || '',
+              'Location (KM)': r['Location (KM)'] || '',
+              'Length (m)': r['Length (m)'] || '',
+              'Road Name': r['Road Name'] || '',
+              'Remarks': r['Remarks'] || 'Good',
+              'Latitude': parseFloat(r['Latitude']),
+              'Longitude': parseFloat(r['Longitude']),
+              'Structure Type': r['Structure Type'] || 'Bridge',
+              'Altitude (m)': r['Altitude (m)'] || '',
+              'Accuracy (m)': r['Accuracy (m)'] || '',
+              'Location Name': r['Location Name'] || '',
+              'Survey Date': r['Survey Date'] || '',
+              photos: [],
+              walkPath: []
+            }));
+
+          if (imported.length === 0) {
+            alert('No valid rows with Latitude/Longitude found.');
+            return;
+          }
+          records = imported;
+          saveAllToDB();
+          renderAll();
+          fitMapToRecords();
+          alert(`Imported ${imported.length} records from ${file.name}`);
+        } catch (err) {
+          alert('Excel import failed: ' + err.message);
+        } finally { event.target.value = ''; }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function fitMapToRecords() {
+      const valid = records.filter(r => !isNaN(r['Latitude']) && !isNaN(r['Longitude']));
+      if (valid.length > 0) {
+        const bounds = L.latLngBounds(valid.map(r => [r['Latitude'], r['Longitude']]));
+        if (bounds.isValid()) map.fitBounds(bounds, { padding: [40, 40] });
+      }
+    }
+
+    // Export Excel (matches bridge.xlsx + metadata columns)
+    function exportExcel() {
+      if (records.length === 0) { alert('No records to export.'); return; }
+      const rows = records.map(r => ({
+        'Sl No.': r['Sl No.'],
+        'Bridge Name': r['Bridge Name'],
+        'Location (KM)': r['Location (KM)'],
+        'Length (m)': r['Length (m)'],
+        'Road Name': r['Road Name'],
+        'Remarks': r['Remarks'],
+        'Latitude': r['Latitude'],
+        'Longitude': r['Longitude'],
+        'Structure Type': r['Structure Type'] || 'Bridge',
+        'Altitude (m)': r['Altitude (m)'] || '',
+        'Accuracy (m)': r['Accuracy (m)'] || '',
+        'Location Name': r['Location Name'] || '',
+        'Survey Date': r['Survey Date'] || '',
+        'Photo Count': Array.isArray(r.photos) ? r.photos.length : 0,
+        'Photo Names': Array.isArray(r.photos) ? r.photos.map(p => p.name).join(', ') : ''
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'bridge');
+      XLSX.writeFile(wb, `bridge_survey_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+    // Export Complete Local Backup (JSON including embedded photos + walk paths)
+    function exportBackupJSON() {
+      if (records.length === 0) { alert('No records to back up.'); return; }
+      const blob = new Blob([JSON.stringify(records)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `bridge_survey_backup_${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Startup: Load persisted local records from IndexedDB
+    (async function init() {
+      await openDB();
+      records = await loadAllFromDB();
+      renderAll();
+      fitMapToRecords();
+    })();
+  </script>
+</body>
+</html>
